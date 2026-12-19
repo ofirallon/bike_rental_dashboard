@@ -49,22 +49,47 @@ The UCI download helper was also executed into a separate workspace directory. I
 - Poisson no longer emits a constant prediction. Validation MAE is **83.9816**, compared with **189.2985** in the original failed fit; Test MAE is **86.6548**. Its Test mean negative log count probability is **25.7216**. It remains worse than the linear methods on point scores.
 - Calendar-only Ridge Validation MAE **115.1796** versus full-input **50.2291** gives a measured difference **64.9505**. Both variants were tuned independently on the same 2,208 Validation targets.
 - Training/Validation binned total variation is **0.259588**, using fixed Training-derived boundaries saved in configuration.
-- Bayesian noise is estimated from Training rather than fixed at 1. Nevertheless, its Test coverage is **61.62%** for the nominal 80% interval and **74.67%** for nominal 95%. Poisson coverage is **23.43% / 34.77%**. These remain undercoverage; the app reports them rather than claiming calibration or retuning on Test.
+- Bayesian noise variance is fixed at the Training OLS estimate (**2,359.96**, multiplier 1); only the prior precision (.001) is chosen by Validation MAE (**50.2472**). Its Test MAE is **48.9703**, and its Test coverage is **72.41%** for the nominal 80% interval and **83.67%** for nominal 95% (mean widths 124.86 / 190.96). Poisson coverage is **23.43% / 34.77%**. These remain undercoverage; the app reports them rather than claiming calibration or retuning on Test. (The v1.0 submission chose the noise multiplier by Validation MAE, which picked ×0.5 and gave 61.62% / 74.67%.)
 - The source data are historical system-wide counts. This app does not claim live forecasts or station-level allocation. Gaussian negative endpoints are retained and labelled as an approximation.
 - The six AI development records quote actual conversation excerpts and identify their changes and observed verification outcomes.
 
-## Submission sensitivity check
+## Sensitivity check
 
-Lower-penalty candidates were fitted in memory using Training and scored only on Validation. They were not adopted into the frozen model bundle and did not overwrite any submitted predictions or results.
+`grid_sensitivity.csv` is written by `train_evaluate.py`. It fits lower-penalty candidates on Training and scores them only on Validation; nothing is adopted into the frozen bundle and no Test result is used. For every method the Validation MAE is monotone and flat towards zero penalty: below the submitted Ridge penalty 0.1 it moves by less than 0.001, and the largest gain for any method is 0.021 rentals per hour (Poisson, penalty 1e-6). The submitted selections are therefore at the grid edge but on a plateau; the rule "lowest Validation MAE within the submitted grid" is kept.
 
-| Method | Submitted Validation MAE | Smaller candidate | Exploratory Validation MAE |
-|---|---:|---|---:|
-| Ridge | 50.229092 | alpha=0.0001 | 50.228290 |
-| Lasso | 50.231305 | alpha=0.00001 | 50.228319 |
-| Poisson | 83.981560 | alpha=0.000001 | 83.960614 |
-| Calendar-only Ridge | 115.179605 | alpha=0.0001 | 115.167844 |
-| Bayesian | 50.237730 | prior=0.00001, noise multiplier=0.25 | 50.228336 |
+The same file shows why the Bayesian noise level is fixed rather than selected by MAE (prior fixed at .001, Validation hours):
 
-The exploratory best settings remained at the smaller edge. Changes were numerically small and do not establish an interior optimum or solve interval calibration. Submitted models and Test outputs remain frozen; the report states this finite-grid limitation. Noise selection by MAE rewards point accuracy rather than coverage.
+| Noise × Training estimate | Validation MAE | Validation 80% coverage | Validation 95% coverage |
+|---:|---:|---:|---:|
+| 0.25 | 50.2330 | 48.0% | 62.5% |
+| 0.5 | 50.2377 | 59.8% | 73.5% |
+| **1 (used)** | 50.2472 | 71.2% | 83.8% |
+| 2 | 50.2661 | 81.9% | 91.5% |
+| 4 | 50.3034 | 90.3% | 97.2% |
 
-Bayesian negative lower endpoints were counted directly from submitted Test predictions: 766/3,632 at 80% and 903/3,632 at 95%. Of the latter, 800 occur at hours 00:00–06:00. Distribution endpoints are retained, not clipped.
+Validation MAE changes by under 0.06 while coverage changes by about 40 points. Inflating the noise (for example ×2) is left as a proposed validation exercise, not adopted.
+
+Bayesian negative lower endpoints, counted directly from the saved Test predictions: 879/3,632 at 80% and 1,098/3,632 at 95%. Of the latter, 911 occur at hours 00:00–06:00. Distribution endpoints are retained, not clipped.
+
+## Post-review additions
+
+After an external review of the submission, the following changes were made.
+
+**Robustness (no result changes)**
+
+- `pytest.ini` uses a project-local `.pytest_tmp/` directory, so `python -m pytest checks -q` no longer fails when the system temp directory is not writable.
+- Training and the checks run when the project path contains non-ASCII characters. Single-threaded BLAS is requested through environment variables set before numpy is imported (`train_evaluate.py`, `checks/conftest.py`), the `threadpoolctl` limit is attempted afterwards and skipped with a printed note if the platform cannot apply it, and the final status line no longer fails on a console that cannot encode the path. Without the thread limit one Poisson fit was about 20 times slower; with it the results are identical to the single-thread run.
+- The Seasonal Baseline forecast shows its calendar lookup group (hour, working day, saved Training mean, group size).
+
+**Method and evidence changes (results regenerated; Ridge, Lasso, Poisson and baseline predictions are bit-identical to v1.0)**
+
+- Bayesian noise variance is fixed at the Training OLS estimate and only the prior precision is selected by Validation MAE (see the sensitivity section above).
+- New saved companions `grid_sensitivity.csv` and `generalization_gap.csv`, and explicit labels `ridge_input_set_calendar_only` / `input_set` in `validation_results.csv`.
+- `report.pdf` / `report_source.html` updated with the regenerated Bayesian numbers, the Poisson generalisation evidence, the grid-edge plateau, app-panel references and expanded design justifications.
+
+**Checks**
+
+- Eight new checks (`checks/test_diagnostics.py`, `checks/test_app.py`): grouped interval coverage with its own n and an unavailable empty hour; signed hourly residuals with unavailable empty hours; deterministic largest-error ties; constant-column and no-history preprocessing rules; app-path forecasts equal to the saved predictions for ten Test hours with missing inputs plus three other hours across all five methods; intervals labelled unavailable for Seasonal Baseline, Ridge and Lasso and available for Poisson and Bayesian; the on-screen baseline lookup; and the Bayesian noise rule, labels, sensitivity file and generalisation gap.
+- **One defect found by the new checks and fixed:** a column that is constant in floating point had a standard deviation of about 1e-16 instead of 0, so the documented "constant column → scale 1" rule did not apply. A 1e-12 tolerance now applies it. No real Training column is affected (smallest real scale 0.1254).
+
+Result: **25 passed, zero failures/errors/skips in 51.9 seconds** using the plain command `python -m pytest checks -q` in the original virtual environment, which sits under a non-ASCII folder path. A fresh environment installed from `requirements.txt` at an ASCII path also passed. Regeneration reproduced the committed result files; the run identifier and timing columns differ by design. The earlier 17-check record above describes v1.0.

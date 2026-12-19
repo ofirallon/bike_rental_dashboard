@@ -43,6 +43,12 @@ def residual_summary(predictions, default):
     return summary.reset_index().assign(model=default, period='Test')
 
 
+def largest_errors(predictions, model, period='Test', k=10):
+    """Largest absolute errors for one model; ties are ordered by earlier timestamp (deterministic)."""
+    rows = predictions.loc[predictions.period.eq(period) & predictions.model.eq(model)]
+    return rows.sort_values(['abs_error', 'timestamp'], ascending=[False, True], kind='stable').head(k).reset_index(drop=True)
+
+
 def count_distribution(training, validation, bins=None):
     # Bins are chosen from training alone, then frozen before inspecting validation.
     if bins is None:

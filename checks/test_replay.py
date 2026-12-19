@@ -80,16 +80,15 @@ def test_unavailable_hours_models_and_mismatching_saved_results(fitted):
 
 
 def test_changing_test_records_cannot_reselect_or_refit(fitted,tmp_path):
-    from train_evaluate import run_pipeline
+    from train_evaluate import run_pipeline, single_thread
     from data import ROOT
-    from threadpoolctl import threadpool_limits
     source=pd.read_csv(ROOT/'hour.csv')
     mask=pd.to_datetime(source.dteday).ge('2012-08-01')
     source.loc[mask,'cnt']=(source.loc[mask,'cnt']*1.05).round().astype(int)
     source.loc[mask,'temp']=source.loc[mask,'temp']*.95
     path=tmp_path/'changed.csv'
     source.to_csv(path,index=False)
-    with threadpool_limits(limits=1):
+    with single_thread():
         changed_config=run_pipeline(path,tmp_path/'changed_results')
     changed=joblib.load(tmp_path/'changed_results/artifacts/models.joblib')
     assert changed_config['preprocessing']==fitted['config']['preprocessing']

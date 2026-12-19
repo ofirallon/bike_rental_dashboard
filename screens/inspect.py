@@ -3,6 +3,7 @@ import altair as alt
 import numpy as np
 import pandas as pd
 import streamlit as st
+from evaluation import largest_errors
 from forecasting import forecast_hour, verify_saved
 from screens.common import download, show_forecast
 from screens.presentation import TEAL, NAVY, BLUE, AMBER, table, scope, number, chart_style, coverage_summary
@@ -86,8 +87,7 @@ def render(ctx):
         scope('Largest errors and hourly residuals','Full Test · 1 Aug–31 Dec 2012','Uses the frozen default selected on Validation, not the best model chosen after inspecting Test.')
         name=ctx['config']['default_model']
         predictions=tables['predictions']
-        test=predictions.loc[predictions.period.eq('Test') & predictions.model.eq(name)]
-        largest=test.sort_values(['abs_error','timestamp'],ascending=[False,True],kind='stable').head(10).reset_index(drop=True)
+        largest=largest_errors(predictions,name)
         st.subheader(f'Ten largest absolute errors · {name} · Test')
         error_columns=['timestamp','model','cnt','scored_forecast','error','abs_error']
         event=st.dataframe(largest[error_columns],hide_index=True,on_select='rerun',selection_mode='single-row',key='error_table',

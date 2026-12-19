@@ -47,7 +47,9 @@ class Preprocessor:
         medians = training[HISTORY].median().fillna(0).to_dict()
         filled = training[HISTORY].fillna(medians)
         means = filled.mean().to_dict()
-        scales = filled.std(ddof=0).replace(0, 1).fillna(1).to_dict()
+        # A constant column (standard deviation 0 or only floating-point noise) uses scale 1.
+        spread = filled.std(ddof=0)
+        scales = spread.where(spread > 1e-12, 1.0).fillna(1).to_dict()
         categories = {col: sorted(int(v) for v in training[col].unique()) for col in CATEGORIES}
         names = BINARY + [f'{col}={v:02d}' for col in CATEGORIES for v in categories[col]]
         if not calendar_only:

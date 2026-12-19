@@ -1,6 +1,6 @@
 # AI-assisted development log
 
-These records quote actual messages from the project conversation. Prompts marked as excerpts reproduce only the relevant part. Two records follow the same visual-change request through implementation and checking; they are not presented as invented separate chats. There are two design/planning, two implementation and two checking/debugging records. Records 5 and 6 describe corrections to earlier AI proposals.
+These records quote actual messages from the project conversations. Prompts marked as excerpts reproduce only the relevant part. Records 1–6 come from the original development; records 7–9 come from a later review-and-hardening session on 19 December 2026 and quote that session's actual prompts and responses. Two early records follow the same visual-change request through implementation and checking; they are not presented as invented separate chats. There are three design/planning, two implementation and four checking/debugging records. Records 5, 6 and 8 describe corrections to earlier AI proposals or claims.
 
 ## 1. Design/planning — requirements and prediction architecture
 
@@ -119,3 +119,62 @@ These records quote actual messages from the project conversation. Prompts marke
 **Decision and code/change references:** start.cmd selects its own folder, uses the local environment, starts port 8501, opens the browser and keeps startup failures visible. README.md and howtorun.txt explain keeping the window open. Model code was not changed to disguise a stopped server.
 
 **Executed verification/outcome:** Initially the health URL refused the connection and no server listened on port 8501. After startup, health returned 200; all four screens, a loaded-model forecast and page reload worked in Chrome with no JavaScript errors or failed local requests. The launcher also worked when invoked from the parent folder.
+
+## 7. Checking/debugging — independent review of the finished submission
+
+**Task:** Audit the submitted repository against the assignment and list what stands between it and full marks.
+
+**Actual prompt:**
+
+> ok check this submission
+> give detailed summary on whats need to be done to get 100
+
+**Response excerpt:**
+
+> **Verdict:** no required item from the assignment PDF is missing, and it is already a strong submission. I don't know the grader's rubric, so I can't give a score. The remaining deductions are in robustness, "justified choices", AI-log quality and report polish.
+
+**Decision:** Treat the review as a to-do list, not a verdict. The user then asked for a score (the AI gave an estimate of about 92/100 and said it was a judgment, not a computed grade) and then asked to fix the listed items.
+
+**Code/change references:** pytest.ini; train_evaluate.py (`single_thread`, environment variables set before numpy is imported); checks/conftest.py; checks/test_replay.py; .gitignore.
+
+**Executed verification/outcome:** The review found that the 17 submitted checks only passed with a project-local `--basetemp`, so the README's plain test command failed with a PermissionError in the system temp folder. Running the fix in the original virtual environment, which sits under a Hebrew folder path, exposed a second failure that the ASCII-path review environment had hidden: `threadpoolctl` could not apply the BLAS thread limit and training and five tests crashed. The first fix (skip the limit with a printed note) then made one Poisson fit very slow, because threads were unlimited; setting the thread environment variables before numpy is imported restored an 18-second run with Poisson predictions bit-identical to the saved ones.
+
+## 8. Checking/debugging — new checks contradict a documented preprocessing rule
+
+**Task:** Add checks for behaviour the documentation promises but no test exercised, without changing any saved result.
+
+**Actual prompt:**
+
+> fix those
+
+(pasted together with the AI's own earlier audit summary, which listed the items.)
+
+**Response excerpt:**
+
+> I fixed the items that don't alter the frozen results. The test suite now has 24 checks (up from 17) and all pass with the plain `python -m pytest checks -q` command.
+
+**Rejected/corrected proposal:** The documentation said a column that is constant in Training gets scale 1. The new preprocessing check showed this was not true in floating point: such a column had a standard deviation of about 1e-16, not 0, so the rule never applied and the column would have been divided by a tiny number. The earlier claim was rejected, not the numbers.
+
+**Decision and code/change references:** features.py now treats a standard deviation below 1e-12 as zero. No real Training column is affected (smallest real scale 0.1254), so the saved preprocessing values are unchanged. New checks are in checks/test_diagnostics.py and checks/test_app.py: grouped coverage, hourly residuals, largest-error tie order, preprocessing edge rules, app-path forecasts equal to saved predictions on missing-input hours, labels for unavailable intervals, the Seasonal Baseline lookup display and the Bayesian noise rule with the new result files.
+
+**Executed verification/outcome:** The final suite passed 25 tests in 51.9 seconds in the original Hebrew-path environment and 25 tests in 62.4 seconds in a fresh ASCII-path environment installed from requirements.txt. Regenerated result files matched the committed ones.
+
+## 9. Design/planning — Bayesian noise rule, grid edge and the Poisson fit
+
+**Task:** Close the remaining "justified choices" gaps without selecting anything on Test data.
+
+**Actual prompt:**
+
+> I want a 100
+
+**Response excerpt:**
+
+> One last quantification so my Bayesian recommendation rests on evidence. I'll compute Validation-only coverage for different noise levels (not Test, to avoid snooping).
+
+**Rejected/corrected proposal:** The submitted design chose the Bayesian noise level by Validation MAE, which picked the smallest multiplier (×0.5) and produced Test coverage of 61.62% for the nominal 80% interval and 74.67% for nominal 95%. The Validation-only noise table showed that MAE barely depends on the noise level (50.233 to 50.303 across ×0.25 to ×4) while Validation 80% coverage ranges from 48% to 90%. Selecting noise by MAE therefore rewards overconfident intervals, so that rule was replaced.
+
+**Decision:** Fix the noise variance at the Training OLS estimate (multiplier 1) and select only the prior precision by Validation MAE. Keep the submitted penalty grids: every curve is monotone towards zero penalty, so widening the grid under the strict lowest-Validation-MAE rule only moves the edge. Instead, save Validation-only evidence of the plateau (grid_sensitivity.csv) and a per-method Training/Validation/Test comparison (generalization_gap.csv) to document that Poisson fits Training well (MAE 37.5) but generalises poorly (Validation 84.0, Test 86.7, largest Test forecast 2,533 against a largest actual count of 977).
+
+**Code/change references:** train_evaluate.py (noise rule, `sensitivity` probe, `generalization_gap.csv`); config.json; README.md; CHECK_RESULTS.md; report_source.html and report.pdf (pages 6–9 rewritten with the regenerated numbers).
+
+**Executed verification/outcome:** New Bayesian Test MAE 48.9703 with Test coverage 72.41% (80%) and 83.67% (95%); Baseline, Ridge, Lasso and Poisson predictions and the other result files are bit-identical to the submitted ones. The new Bayesian rule, the labels and both new CSVs are asserted by a check. The report was rebuilt with the same 15-page layout. The coverage remains below nominal, and the report says so.

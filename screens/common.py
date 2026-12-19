@@ -61,6 +61,14 @@ def show_forecast(result, observations, reveal=False, interval_metrics=None):
                            'Variance (rentals²)': [result['obs_var'], result['coef_var'], result['tot_var']]}))
         st.caption('Gaussian approximation: intervals retain their raw mean and any negative endpoints; only the displayed point forecast is clipped at zero.')
     model_details(result)
+    lookup = result.get('lookup')
+    if lookup is not None:
+        st.write('Calendar lookup used by the Seasonal Baseline')
+        table(pd.DataFrame([{'Hour': lookup['hour'], 'Working day': lookup['workingday'],
+                             'Training group found?': 'Yes' if lookup['found'] else 'No: overall Training mean used',
+                             'Training observations in group': lookup['n'] if lookup['found'] else None,
+                             'Saved Training mean (rentals/hour)': lookup['mean']}]),
+              formats={'Saved Training mean (rentals/hour)': 4})
     st.write('Inputs used')
     inputs=result['inputs'].copy()
     names={'hour':'Hour','weekday':'Weekday (Sunday = 0)','month':'Month','holiday':'Holiday','workingday':'Working day',

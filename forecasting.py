@@ -17,6 +17,13 @@ def forecast_hour(observations, bundle, timestamp, name):
     prep = bundle['preprocessor']
     result = predict(name, bundle['models'][name], raw, prep.transform(raw)).iloc[0].to_dict()
     result.update(timestamp=t, model=name, model_reference=bundle['run_id'], settings=bundle['selected'][name])
+    if name == 'Seasonal Baseline':
+        model = bundle['models'][name]
+        key = (int(raw.iloc[0]['hour']), int(raw.iloc[0]['workingday']))
+        found = key in model['lookup']
+        result['lookup'] = dict(hour=key[0], workingday=key[1], found=found,
+                                mean=model['lookup'][key] if found else model['global_mean'],
+                                n=int(model['counts'][key]) if found else None)
     result['inputs'] = input_details(raw.iloc[0], prep, baseline=name == 'Seasonal Baseline')
     result['transformed_inputs'] = prep.transform(raw).T.rename(columns={t: 'value'}).rename_axis('feature').reset_index()
     return result

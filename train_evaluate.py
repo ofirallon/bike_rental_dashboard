@@ -1,18 +1,42 @@
-﻿"""Train on Training, select on Validation, freeze, then evaluate Test."""
+"""Train on Training, select on Validation, freeze, then evaluate Test."""
+import os
+# Single-threaded BLAS gives run-to-run determinism and avoids very slow thread oversubscription on small
+# matrices. The variables must be set before numpy is imported; single_thread() below adds a runtime limit.
+for _name in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS'):
+    os.environ.setdefault(_name, '1')
 import argparse
 from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
+import sys
 import time
+import warnings
 import joblib
 import numpy as np
 import pandas as pd
+from contextlib import nullcontext
 from threadpoolctl import threadpool_limits
 from data import ROOT, PERIODS, read_and_audit
 from features import Preprocessor, build_features
 from models import MODEL_NAMES, fit_seasonal_baseline, fit_ridge, fit_lasso, fit_poisson, fit_bayesian, predict
-from evaluation import calculate_mae, calculate_rmse, interval_audit, residual_summary, count_distribution, poisson_probability_score
+from evaluation import calculate_mae, calculate_rmse, interval_audit, interval_statistics, residual_summary, count_distribution, poisson_probability_score
+
+
+# Label of the additional Ridge input-set experiment rows in validation_results.csv.
+RIDGE_EXPERIMENT = 'ridge_input_set_calendar_only'
+
+
+def single_thread():
+    """Limit BLAS threads for run-to-run determinism; skip quietly if the BLAS library cannot be inspected.
+
+    threadpoolctl raises FileNotFoundError on Windows when the environment path contains
+    non-ASCII characters, so a failure here must not stop training or the checks."""
+    try:
+        return threadpool_limits(limits=1)
+    except Exception as exc:
+        print(f'Note: BLAS thread limit not applied ({type(exc).__name__}); continuing.', flush=True)
+        return nullcontext()
 
 
 def run_pipeline(data_path=ROOT/'hour.csv', output=ROOT):
@@ -36,7 +60,8 @@ def run_pipeline(data_path=ROOT/'hour.csv', output=ROOT):
     def record(name, settings, model, fit_seconds, matrix=xt, valmatrix=xv, experiment='principal'):
         prediction = predict(name, model, rv, valmatrix).scored_forecast.to_numpy()
         score = calculate_mae(yv, prediction)
-        row = dict(experiment=experiment, Model=name, Parameters=json.dumps(settings, sort_keys=True), MAE=score,
+        input_set = 'Calendar only' if experiment == RIDGE_EXPERIMENT else ('Full required inputs' if name == 'Ridge' else '')
+        row = dict(experiment=experiment, input_set=input_set, Model=name, Parameters=json.dumps(settings, sort_keys=True), MAE=score,
                    Evaluated_Hours=len(yv), fit_seconds=fit_seconds, selected=False, nonzero_coefficients=np.nan)
         if name in ['Ridge','Lasso','Poisson']:
             row['nonzero_coefficients'] = int(np.count_nonzero(abs(model.coef_)>1e-8))
@@ -70,16 +95,17 @@ def run_pipeline(data_path=ROOT/'hour.csv', output=ROOT):
     phi = np.c_[np.ones(len(xt)), xt.to_numpy()]
     ols,_,rank,_ = np.linalg.lstsq(phi,yt,rcond=None)
     noise_estimate = max(float(np.sum((yt-phi@ols)**2)/max(len(yt)-rank,1)),1e-6)
+    # Noise is estimated from Training residuals and held at that estimate (multiplier 1); only the prior
+    # precision is chosen by Validation MAE. Selecting the noise level by MAE would reward narrow intervals.
     best = None
     for prior in [.001,.01,.1]:
-        for multiplier in [.5,1.,2.]:
-            settings = dict(alpha_prior=prior, sigma2_noise=noise_estimate*multiplier, noise_multiplier=multiplier)
-            start = time.perf_counter()
-            model = fit_bayesian(xt,yt,prior,settings['sigma2_noise'])
-            seconds = time.perf_counter()-start
-            score,row = record('Bayesian',settings,model,seconds)
-            if best is None or score < best[0]:
-                best = (score,model,row,seconds,settings)
+        settings = dict(alpha_prior=prior, sigma2_noise=noise_estimate, noise_multiplier=1.0)
+        start = time.perf_counter()
+        model = fit_bayesian(xt,yt,prior,settings['sigma2_noise'])
+        seconds = time.perf_counter()-start
+        score,row = record('Bayesian',settings,model,seconds)
+        if best is None or score < best[0]:
+            best = (score,model,row,seconds,settings)
     _,models['Bayesian'],row,times['Bayesian'],selected['Bayesian'] = best
     row['selected'] = True
     print(f'Bayesian: Validation MAE={best[0]:.4f}; training noise estimate={noise_estimate:.4f}',flush=True)
@@ -93,7 +119,7 @@ def run_pipeline(data_path=ROOT/'hour.csv', output=ROOT):
         start = time.perf_counter()
         model = fit_ridge(calx.loc[masks['Training']],yt,alpha)
         seconds = time.perf_counter()-start
-        score,row = record('Ridge',{'alpha':alpha},model,seconds,calx.loc[masks['Training']],calx.loc[masks['Validation']],'calendar_only')
+        score,row = record('Ridge',{'alpha':alpha},model,seconds,calx.loc[masks['Training']],calx.loc[masks['Validation']],RIDGE_EXPERIMENT)
         if best is None or score<best[0]:
             best=(score,row,alpha)
     best[1]['selected']=True
@@ -101,6 +127,42 @@ def run_pipeline(data_path=ROOT/'hour.csv', output=ROOT):
     history = pd.DataFrame([
         dict(input_set='Calendar only', selected_penalty=best[2], validation_hours=len(yv), validation_MAE=best[0], inputs='hour, weekday, month, holiday, workingday'),
         dict(input_set='Full required inputs', selected_penalty=selected['Ridge']['alpha'], validation_hours=len(yv), validation_MAE=full['MAE'], inputs='calendar + count history + previous weather + seven missing flags')])
+    # Validation-only sensitivity probe (not used for selection, never adopted): do smaller penalties or other noise
+    # levels change anything? Training fits are scored on Validation hours only; Test is not touched.
+    sensitivity = []
+    probes = [('Ridge', 'alpha', fit_ridge, xt, xv, [1e-6,1e-5,1e-4,1e-3,1e-2], [.1,1.,10.,100.], selected['Ridge']['alpha']),
+              ('Lasso', 'alpha', fit_lasso, xt, xv, [1e-5,1e-4], [.001,.01,.1,1.,10.], selected['Lasso']['alpha']),
+              ('Poisson', 'alpha', fit_poisson, xt, xv, [1e-6,1e-5,1e-4], [.001,.01,.1,1.], selected['Poisson']['alpha']),
+              ('Ridge, calendar only', 'alpha', fit_ridge, calx.loc[masks['Training']], calx.loc[masks['Validation']], [1e-6,1e-5,1e-4,1e-3,1e-2], [.1,1.,10.,100.], best[2]),
+              ('Bayesian (noise at Training estimate)', 'alpha_prior', lambda a, b, v: fit_bayesian(a, b, v, noise_estimate), xt, xv, [1e-6,1e-5,1e-4], [.001,.01,.1], selected['Bayesian']['alpha_prior'])]
+    for label, setting, fitter, train_x, val_x, extra, grid, chosen_value in probes:
+        method = 'Ridge' if label.startswith('Ridge') else label.split(' ')[0]
+        method = 'Bayesian' if method == 'Bayesian' else method
+        for value in sorted(extra + grid):
+            try:
+                with warnings.catch_warnings():
+                    warnings.simplefilter('ignore')
+                    fitted_model = fitter(train_x, yt, value)
+                mae = calculate_mae(yv, predict(method, fitted_model, rv, val_x).scored_forecast.to_numpy())
+            except RuntimeError:
+                mae = np.nan
+            sensitivity.append(dict(model=label, setting=setting, value=value, validation_MAE=mae, validation_hours=len(yv),
+                                    in_submitted_grid=value in grid, selected_in_submission=value == chosen_value))
+    for row in sensitivity:  # difference to the submitted selection, in rentals per hour
+        reference = next(r for r in sensitivity if r['model'] == row['model'] and r['selected_in_submission'])
+        row['difference_to_selected'] = row['validation_MAE'] - reference['validation_MAE']
+    for multiplier in [.25,.5,1.,2.,4.]:
+        probe = fit_bayesian(xt, yt, selected['Bayesian']['alpha_prior'], noise_estimate*multiplier)
+        values = predict('Bayesian', probe, rv, xv)
+        sensitivity.append(dict(model='Bayesian noise multiplier (prior fixed)', setting='noise_multiplier', value=multiplier,
+                                validation_MAE=calculate_mae(yv, values.scored_forecast.to_numpy()), validation_hours=len(yv),
+                                in_submitted_grid=multiplier == 1., selected_in_submission=multiplier == 1.,
+                                validation_coverage_80=interval_statistics(yv, values.lower_80, values.upper_80)['coverage'],
+                                validation_coverage_95=interval_statistics(yv, values.lower_95, values.upper_95)['coverage']))
+    reference = next(r for r in sensitivity if r['model'].startswith('Bayesian noise') and r['selected_in_submission'])
+    for row in sensitivity:
+        if row['model'].startswith('Bayesian noise'):
+            row['difference_to_selected'] = row['validation_MAE'] - reference['validation_MAE']
     distribution,tv,bins = count_distribution(yt,yv)
     run_id = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
     config = dict(schema_version=2, run_id=run_id, source_file=Path(data_path).name,
@@ -110,7 +172,7 @@ def run_pipeline(data_path=ROOT/'hour.csv', output=ROOT):
                   model_reference='artifacts/models.joblib', prediction_tolerance=dict(atol=1e-6,rtol=0),
                   selection='lowest validation MAE; exact ties use MODEL_NAMES order; candidate ties keep first listed',
                   training_time_definition='selected candidate fit only; excludes preprocessing, search, prediction and scoring',
-                  bayesian_noise_estimation=dict(method='Training OLS SSE/(n-rank); multipliers .5,1,2 and prior .001,.01,.1 selected by validation MAE',training_estimate=noise_estimate),
+                  bayesian_noise_estimation=dict(method='Noise variance = Training OLS SSE/(n-rank), multiplier 1 (not tuned); prior precision .001,.01,.1 selected by validation MAE',training_estimate=noise_estimate),
                   distribution=dict(bins=[float(v) if np.isfinite(v) else 'infinity' for v in bins],TV=tv),
                   model_order=MODEL_NAMES, coefficient_zero_tolerance=1e-8)
     bundle=dict(models=models,preprocessor=prep,selected=selected,run_id=run_id,default=default,source_sha256=config['source_sha256'])
@@ -140,11 +202,21 @@ def run_pipeline(data_path=ROOT/'hour.csv', output=ROOT):
     for name in MODEL_NAMES:
         frame=test.loc[test.model.eq(name)]
         metrics.append(dict(Model=name,MAE=calculate_mae(frame.cnt,frame.scored_forecast),RMSE=calculate_rmse(frame.cnt,frame.scored_forecast),Evaluated_Hours=len(frame),Training_Time_sec=times[name],Poisson_NLL=poisson_probability_score(frame.cnt,frame.raw_mean) if name=='Poisson' else np.nan))
+    gaps=[]
+    for name in MODEL_NAMES:
+        fitted_values=predict(name,loaded['models'][name],rt,xt).scored_forecast.to_numpy()
+        validation_rows=predictions.loc[predictions.period.eq('Validation')&predictions.model.eq(name)]
+        test_rows=test.loc[test.model.eq(name)]
+        gaps.append(dict(Model=name,Training_hours=len(yt),Training_MAE=calculate_mae(yt,fitted_values),
+                         Validation_MAE=calculate_mae(validation_rows.cnt,validation_rows.scored_forecast),Test_MAE=calculate_mae(test_rows.cnt,test_rows.scored_forecast),
+                         Validation_mean_signed_error=float(validation_rows.error.mean()),Test_mean_signed_error=float(test_rows.error.mean()),
+                         Max_Test_forecast=float(test_rows.scored_forecast.max()),Max_Test_actual=int(test_rows.cnt.max())))
     baseline_groups=pd.DataFrame([dict(hour=k[0],workingday=k[1],mean=v,n=baseline['counts'][k]) for k,v in baseline['lookup'].items()])
     outputs={'predictions.csv':predictions,'metrics.csv':pd.DataFrame(metrics),'validation_results.csv':pd.DataFrame(candidates),
              'coefficients.csv':pd.DataFrame(coefficients),'history_experiment.csv':history,'count_distribution.csv':distribution,
              'interval_metrics.csv':interval_audit(test),'residual_metrics.csv':residual_summary(test,default),
-             'data_audit.csv':audit,'missing_hours.csv':missing,'data_exclusions.csv':exclusions,'baseline_groups.csv':baseline_groups}
+             'data_audit.csv':audit,'missing_hours.csv':missing,'data_exclusions.csv':exclusions,'baseline_groups.csv':baseline_groups,
+             'grid_sensitivity.csv':pd.DataFrame(sensitivity),'generalization_gap.csv':pd.DataFrame(gaps)}
     for filename,frame in outputs.items():
         frame.to_csv(output/filename,index=False)
     config['regeneration_seconds']=time.perf_counter()-started
@@ -159,5 +231,7 @@ if __name__=='__main__':
     parser.add_argument('--data',type=Path,default=ROOT/'hour.csv')
     parser.add_argument('--output',type=Path,default=ROOT)
     args=parser.parse_args()
-    with threadpool_limits(limits=1):
+    if hasattr(sys.stdout,'reconfigure'):  # a console that cannot encode a path must not fail the run
+        sys.stdout.reconfigure(errors='backslashreplace')
+    with single_thread():
         run_pipeline(args.data,args.output)

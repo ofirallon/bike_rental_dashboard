@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "run_id": "20261031T112831Z",
+  "run_id": "20261219T184400Z",
   "source_file": "hour.csv",
   "source_sha256": "e03de4ee4ef4dc376ac6e04bf829673c6269e8eba5c60fa121640fa2f829504f",
   "periods": {
@@ -175,8 +175,8 @@
     },
     "Bayesian": {
       "alpha_prior": 0.001,
-      "sigma2_noise": 1179.9805223510332,
-      "noise_multiplier": 0.5
+      "sigma2_noise": 2359.9610447020664,
+      "noise_multiplier": 1.0
     }
   },
   "default_model": "Ridge",
@@ -188,7 +188,7 @@
   "selection": "lowest validation MAE; exact ties use MODEL_NAMES order; candidate ties keep first listed",
   "training_time_definition": "selected candidate fit only; excludes preprocessing, search, prediction and scoring",
   "bayesian_noise_estimation": {
-    "method": "Training OLS SSE/(n-rank); multipliers .5,1,2 and prior .001,.01,.1 selected by validation MAE",
+    "method": "Noise variance = Training OLS SSE/(n-rank), multiplier 1 (not tuned); prior precision .001,.01,.1 selected by validation MAE",
     "training_estimate": 2359.9610447020664
   },
   "distribution": {
@@ -211,5 +211,5 @@
     "Bayesian"
   ],
   "coefficient_zero_tolerance": 1e-08,
-  "regeneration_seconds": 2.3425656000035815
+  "regeneration_seconds": 16.67068159999326
 }

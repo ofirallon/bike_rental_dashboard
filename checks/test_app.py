@@ -34,6 +34,21 @@ def test_screens_and_forecast_reveal_reset():
     assert not actual_metrics(app) and not app.metric
 
 
+def test_ui_labels_unavailable_intervals_and_shows_baseline_lookup():
+    app=AppTest.from_file(str(APP),default_timeout=60).run()
+    app.sidebar.radio[0].set_value('Forecast one hour').run()
+    app.selectbox[1].set_value('Ridge').run()
+    next(b for b in app.button if b.label=='Forecast').click().run()
+    assert not app.exception and any('Prediction intervals unavailable' in c.value for c in app.caption)
+    app.selectbox[1].set_value('Seasonal Baseline').run()
+    next(b for b in app.button if b.label=='Forecast').click().run()
+    assert not app.exception and any('Prediction intervals unavailable' in c.value for c in app.caption)
+    assert any('Calendar lookup used by the Seasonal Baseline' in m.value for m in app.markdown)
+    app.selectbox[1].set_value('Bayesian').run()
+    next(b for b in app.button if b.label=='Forecast').click().run()
+    assert not any('Prediction intervals unavailable' in c.value for c in app.caption)
+
+
 def test_error_inspection_and_interval_selectors():
     app=AppTest.from_file(str(APP),default_timeout=60).run()
     app.sidebar.radio[0].set_value('Inspect model behaviour').run()
