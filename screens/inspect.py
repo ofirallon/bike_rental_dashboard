@@ -100,9 +100,13 @@ def render(ctx):
         if event.selection.rows:
             selected=largest.iloc[event.selection.rows[0]].timestamp
         if selected is not None:
-            result=forecast_hour(ctx['observations'],ctx['bundle'],selected,name)
-            verify_saved(result,predictions)
-            show_forecast(result,ctx['observations'],reveal=True,interval_metrics=tables['interval_metrics'])
+            try:
+                result=forecast_hour(ctx['observations'],ctx['bundle'],selected,name)
+                verify_saved(result,predictions)
+            except ValueError as exc:
+                st.error(str(exc))
+            else:
+                show_forecast(result,ctx['observations'],reveal=True,interval_metrics=tables['interval_metrics'])
         residuals=tables['residual_metrics']
         st.subheader(f'Mean signed residual by hour · {name} · Test')
         residuals=residuals.copy()
