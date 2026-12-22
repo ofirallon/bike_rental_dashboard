@@ -1,148 +1,121 @@
 # AI-assisted development log
 
-These records quote actual messages from the project conversations. Prompts marked as excerpts reproduce only the relevant part. Records 1–6 come from the original development; records 7–9 come from a later review-and-hardening session on 19 December 2026, and record 10 from a second review round on 22 December 2026; they quote those sessions' actual prompts and responses. Hebrew prompts and responses are quoted as written and followed by an English translation. Two early records follow the same visual-change request through implementation and checking; they are not presented as invented separate chats. There are three design/planning, two implementation and five checking/debugging records. Records 5, 6, 8 and 10 describe corrections to earlier AI proposals or claims.
+We used an AI coding assistant (Claude, in Claude Code) for design, implementation and checking. Every prompt below is quoted as we actually sent it. Hebrew prompts are followed by an English translation. Response excerpts are quoted from the assistant's actual replies. Records 1, 5 and 6 come from a review session on 19 December 2026; the others come from a second session on 22 December 2026.
 
-## 1. Design/planning — requirements and prediction architecture
+There are two design, two implementation and three checking/debugging records. Records 1, 4, 5, 6 and 7 describe an AI proposal or claim that we rejected or corrected.
 
-**Task:** Identify the components required for an auditable historical replay.
+| # | Type | Topic | Rejected or corrected? |
+|---|---|---|---|
+| 1 | Design | Bayesian noise rule | Yes |
+| 2 | Design | Weather after a large error: what belongs in the submitted model | No |
+| 3 | Implementation | Forecast screen: date and hour picker, inputs table, model settings | No |
+| 4 | Implementation | Report failure analysis rewritten from the data | Yes |
+| 5 | Checking/debugging | Tests failing under the Hebrew folder path | Yes |
+| 6 | Checking/debugging | New check contradicts a documented preprocessing rule | Yes |
+| 7 | Checking/debugging | Hour picker keeps the old hour after a date change | Yes |
 
-**Actual prompt:**
+## 1. Design — how to set the Bayesian noise level
 
-> אתה בודק קשוח של המטלה
-> תסתכל על הקריטריונים (ללא מסמך כרגע) ותגיד מה חסר ומה לא חסר
-> מה לשפר ומה לא
-> תעשה רשימה
+**Task:** Decide how the Bayesian model's observation-noise variance is chosen, without using Test data.
 
-*English translation:* "You are a strict grader of the assignment. Look at the criteria (no document for now) and say what is missing and what is not, what to improve and what not. Make a list."
+**Prompt:**
 
-**Response excerpt:**
+> I want a 100
 
-> מצאתי בתיקייה גם את מסמך המטלה, כך שאפשר לבדוק מול הדרישות עצמן.
-
-*English translation:* "I also found the assignment document in the folder, so the check can be made against the requirements themselves."
-
-**Decision:** Ground the design in the assignment. Separate saved-model prediction from outcome reveal, chronological model selection from Test assessment, and software evidence from the written report.
-
-**Code/change references:** forecasting.py: forecast_hour, reveal_outcome, verify_saved; train_evaluate.py; features.py.
-
-**Executed verification/outcome:** The recorded 17-check suite covers prediction boundaries, frozen selection and saved-model replay. checks/test_replay.py compares all five methods against saved outputs at first/last and worked Test hours. Outcomes are recorded in CHECK_RESULTS.md.
-
-## 2. Design/planning — interface hierarchy
-
-**Task:** Produce a prioritized UI plan that preserves the analyst's forecast workflow.
-
-**Actual prompt:**
-
-> כעובד UX UI
-> אני רוצה שתעשה לוג של כל הדברים בUX UI שלא טובים
-> אני רוצה רשימה שאשלח למתכנת שלי
-
-*English translation:* "As a UX/UI worker: I want you to make a log of everything in the UX/UI that is not good. I want a list that I will send to my programmer."
+(This followed the assistant's audit, which listed weak "justified choices", including the Bayesian noise rule.)
 
 **Response excerpt:**
 
-> אעבור על המסכים והפקדים ואכין רשימת תיקוני UX/UI שאפשר להעביר למתכנת, עם הבעיה, התיקון המוצע ורמת העדיפות.
+> One last quantification so my Bayesian recommendation rests on evidence. I'll compute Validation-only coverage for different noise levels (not Test, to avoid snooping).
 
-*English translation:* "I will go through the screens and controls and prepare a list of UX/UI fixes that can be passed to the programmer, with the problem, the proposed fix and the priority."
+**Rejected/corrected proposal:** Our first design chose the noise multiplier by Validation MAE. That picked the smallest multiplier (×0.5) and gave Test coverage of only 61.62% for the 80% interval and 74.67% for the 95% interval. The Validation-only table showed why: MAE hardly depends on the noise level (50.233 to 50.303 across ×0.25 to ×4), while Validation 80% coverage ranges from 48% to 90%. Choosing noise by MAE rewards intervals that are too narrow, so we dropped that rule.
 
-**Decision:** Separate visual corrections from prediction behaviour. Prioritize neutral outcomes, readable input sources, explicit period scopes, measured coverage and mobile layouts. Keep Forecast-before-Reveal and the Validation-selected default.
+**Decision:** The noise variance is fixed at the Training OLS estimate (2,359.96, multiplier 1), and only the prior precision is chosen by Validation MAE. The report says openly that this change was made after the earlier Test coverage had been seen.
 
-**Code/change references:** screens/presentation.py; screens/common.py; screens/compare.py; screens/inspect.py.
+**Code/change reference:** train_evaluate.py (noise rule and Validation-only `sensitivity` probe written to grid_sensitivity.csv); config.json; report pages 6–9.
 
-**Executed verification/outcome:** Browser checks exercised all four screens at 1440 × 1000 and 390 × 844. Stacked input rows and mobile navigation worked; no page-level horizontal overflow at 390px or JavaScript page errors were recorded. The summary is retained in CHECK_RESULTS.md.
+**Verification/outcome:** Bayesian Test MAE 48.9703, Test coverage 72.41% (80%) and 83.67% (95%). Baseline, Ridge, Lasso and Poisson predictions stayed bit-identical. A check asserts the noise rule and the sensitivity file. Coverage is still below nominal, and the report says so.
 
-## 3. Implementation — requested visual corrections
+## 2. Design — weather after the largest error: report it, don't change the model
 
-**Task:** Implement the selected 13 visual changes and three additional charts.
+**Task:** Understand the largest Ridge error (2012-10-02 08:00: actual 134, forecast 547.80) and decide what, if anything, to change.
 
-**Actual prompt excerpt:**
+**Prompt:**
 
-> אתה מומחה UX UI
->
-> תתקן את הדברים הוויזואלים האלה
+> 2012-10-02 08:00:00
+> מה קרה בזמן הזה שהטעות גדולה כל כך
 
-*English translation:* "You are a UX/UI expert. Fix these visual things."
-
-**Response excerpt:**
-
-> הוספתי שפה חזותית משותפת: צבעים רגועים, כותרות קומפקטיות, כרטיסי מדדים ניטרליים וטבלאות עם פירוט קריא במובייל.
-
-*English translation:* "I added a shared visual language: calm colours, compact headings, neutral metric cards and tables that stay readable on mobile."
-
-**Decision:** Share presentation helpers instead of duplicating styles. Use neutral metric cards, semantic input tables and interval/model-comparison/coverage charts. Format display numbers while retaining full saved precision and unavailable interval fields.
-
-**Code/change references:** .streamlit/config.toml; screens/presentation.py; screens/common.py: interval_chart and show_forecast; screens/compare.py; screens/inspect.py.
-
-**Executed verification/outcome:** The full suite passed 17/17 after the visual update. The revealed actual metric matched saved outcomes. Downloaded score and forecast CSVs matched saved source rows; changing the model/hour cleared the previous forecast and outcome.
-
-## 4. Implementation — technical report from measured evidence
-
-**Task:** Create the report without modifying fitted models or the app.
-
-**Actual prompt:**
-
-> create me now the last thing that is needed for this excercise
-> the PDF
-> and tell me if there is something more that needs to be done
-> (dont do anything else)
+*English translation:* "2012-10-02 08:00:00 — what happened at this time that the error is so large?"
 
 **Response excerpt:**
 
-> I’ll create `report.pdf` from the current code, saved results, and assignment requirements. I’ll also list any remaining submission tasks, without changing the app or doing any other work.
+> לפי הנתונים עצמם, **ככל הנראה ירד גשם.**
 
-**Decision:** Recompute the worked replay and Bayesian calculation from saved objects. Use three actual largest-error cases, distinguish evidence from hypotheses, and report poor interval coverage.
+*English translation:* "According to the data itself, **it most likely rained.**"
 
-**Code/change references:** report.pdf; report_source.html; predictions.csv; interval_metrics.csv; artifacts/models.joblib; forecasting.py.
+**Decision:** The source rows show `weathersit` 3 (light rain) from 06:00 to 11:00 that day, and registered riders fell from 744 the previous day to 128. The assignment allows only temperature, humidity and wind from the previous hour as weather inputs, so `weathersit` is not a permitted predictor. We therefore did not add it to the submitted model. Adding it after looking at Test errors would also turn Test into a selection set. Instead, the report states the association, and it proposes previous-hour `weathersit` as a labelled extension to be selected on Validation and assessed on a later, untouched period.
 
-**Executed verification/outcome:** At 2012-08-01 08:00, Ridge predicts 664.374197 against actual 681. Bayesian mean is 664.319021 and total predictive variance is 1,187.950644. Report values were checked against saved outputs; PDF checks covered page placement, text extraction and numerical values.
+**Code/change reference:** report_source.html (failure cases 1 and 3, improvement table). There is no change to features.py or the saved models.
 
-*Note added 22 December 2026:* the two Bayesian values above come from the original noise rule. Record 9 replaced that rule, so the current saved predictions and report give a Bayesian mean of 664.260819 and a total predictive variance of 2,375.871685 for the same hour. The Ridge value is unchanged.
+**Verification/outcome:** We checked the hour.csv rows for 2012-10-01 and 2012-10-02 (05:00–11:00) directly. The measured pattern is in record 4.
 
-## 5. Checking/debugging — reject the first chart/header layout
+## 3. Implementation — forecast screen: date and hour picker, inputs table, model settings
 
-**Task:** Check the visual implementation from record 3 in a real browser.
+**Task:** Fix usability problems that an external review raised on the Forecast one hour screen.
 
-**Actual prompt excerpt (the same request as record 3):**
+**Prompt:**
 
-> תתקן את הדברים הוויזואלים האלה
+> this what the other reviewer said
+> it was a bit before our changes so maybe not all of the creticue apply
+> so check and update what you can do
+> and what we can do
 
-*English translation:* "Fix these visual things."
-
-**Response excerpt identifying the correction:**
-
-> בצילומים זיהיתי שני פרטים שדורשים תיקון נוסף: גרף רווחי החיזוי דחוס מדי, והכותרת העליונה נחתכת מעט.
-
-*English translation:* "In the screenshots I found two details that need a further fix: the prediction-interval chart is too compressed, and the top header is slightly clipped."
-
-**Rejected/corrected proposal:** The first AI implementation used a 130px interval plot and insufficient top padding. Screenshots showed overlapping interval rows and a clipped header. That proposal was rejected even though numerical/UI checks passed.
-
-**Decision and code/change references:** Increase plot/container heights to 220/240px in screens/common.py and clear the framework header using top padding in screens/presentation.py. Do not change interval endpoints to solve a layout problem.
-
-**Executed verification/outcome:** Repeated Chromium checks showed separated 80%/95% interval rows, a readable header and stacked mobile inputs. The final recorded full suite passed 17 tests in 33.72 seconds. Temporary screenshots were removed after visual review.
-
-## 6. Checking/debugging — correct manual startup guidance
-
-**Task:** Diagnose the recurring white page and provide reliable startup.
-
-**Actual prompt:**
-
-> fix white screen
+(This was sent together with the pasted review.)
 
 **Response excerpt:**
 
-> The server is stopped again; nothing is responding on port 8501. I’ll verify the app in Chrome and add a simple launcher so you can start it reliably from the project folder.
+> Most points still apply.
 
-**Rejected/corrected proposal:** Earlier AI assistance supplied a valid manual Streamlit command, but instructions alone did not ensure that the server stayed running or started from the correct directory. This workflow was corrected with a directory-aware launcher. The original command itself was not syntactically or numerically wrong.
+**Decision:** We accepted these changes:
+- The single list of 3,632 Test hours became a date picker plus an hour list for that date. Only observed hours are listed, so missing hours can never be forecast.
+- Model settings are shown under the forecast instead of inside a closed section.
+- The inputs table shows calendar values and counts as whole numbers (8, not 8.00) and "Not needed" when no Training replacement was used.
+- The caption no longer shows the internal column name `model_value`.
 
-**Decision and code/change references:** start.cmd selects its own folder, uses the local environment, starts port 8501, opens the browser and keeps startup failures visible. README.md and howtorun.txt explain keeping the window open. Model code was not changed to disguise a stopped server.
+We kept the existing Forecast-then-Reveal workflow.
 
-**Executed verification/outcome:** Initially the health URL refused the connection and no server listened on port 8501. After startup, health returned 200; all four screens, a loaded-model forecast and page reload worked in Chrome with no JavaScript errors or failed local requests. The launcher also worked when invoked from the parent folder.
+**Code/change reference:** screens/forecast.py; screens/common.py (`input_value`, `show_forecast`); screens/presentation.py (`model_details`); checks/test_app.py (`test_worked_hour_inputs_table`).
 
-## 7. Checking/debugging — independent review of the finished submission
+**Verification/outcome:** A new check opens 2012-08-01 08:00 with Ridge. It asserts forecast 664.37, inputs 487/760/788 and 300.4167, "Not needed", whole-number calendar values and the settings table. The full suite passed: 26 checks in 35.9 seconds.
 
-**Task:** Audit the submitted repository against the assignment and list what stands between it and full marks.
+## 4. Implementation — report failure analysis rewritten from the data
 
-**Actual prompt:**
+**Task:** Correct the report's failure analysis after record 2.
+
+**Prompt:**
+
+> yeah fix the pdf erro
+
+**Response excerpt:**
+
+> The pattern is strong across the whole Test period. When the previous hour was rainy (`weathersit` 3, 242 hours), Ridge overpredicts by an average of 43 rentals.
+
+**Rejected/corrected proposal:** The earlier report text, written with AI help, said for failure case 1 that "the data do not identify an external cause". The data did record light rain, so we rejected that sentence.
+
+**Decision:**
+- Failure cases 1 and 3 now cite the recorded `weathersit` 3 hours as an association, not a proven cause.
+- Case 3 adds the Test-wide comparison: mean signed residual −43.37 after weathersit-3 hours (n=242), against +8.20 (n=2,280) and +2.05 (n=1,105) after categories 1 and 2. Five of the six overpredictions among the ten largest errors follow a weathersit-3 hour.
+- The improvement table proposes the weather extension from record 2.
+
+**Code/change reference:** report_source.html (Part 4, failure cases and improvement table); report.pdf rebuilt.
+
+**Verification/outcome:** We computed the residuals from predictions.csv joined to hour.csv on the previous hour; 5 Test hours have no previous-hour row and are excluded. The PDF still has 15 pages, and the new sentences were found in the extracted PDF text.
+
+## 5. Checking/debugging — tests failing under the Hebrew folder path
+
+**Task:** Audit the submitted repository and make the README's plain test command work.
+
+**Prompt:**
 
 > ok check this submission
 > give detailed summary on whats need to be done to get 100
@@ -151,77 +124,53 @@ These records quote actual messages from the project conversations. Prompts mark
 
 > **Verdict:** no required item from the assignment PDF is missing, and it is already a strong submission. I don't know the grader's rubric, so I can't give a score. The remaining deductions are in robustness, "justified choices", AI-log quality and report polish.
 
-**Decision:** Treat the review as a to-do list, not a verdict. The user then asked for a score (the AI gave an estimate of about 92/100 and said it was a judgment, not a computed grade) and then asked to fix the listed items.
+**Rejected/corrected proposal:**
+- The 17 checks only passed with a project-local `--basetemp`; the README's plain command failed with a PermissionError in the system temp folder.
+- The first fix, run in our real environment (which sits under a Hebrew folder path), exposed a second failure: `threadpoolctl` could not apply the BLAS thread limit, so training and five tests crashed.
+- The AI's next fix skipped the limit with a printed note, but then one Poisson fit became very slow because threads were unlimited. We rejected that version too.
 
-**Code/change references:** pytest.ini; train_evaluate.py (`single_thread`, environment variables set before numpy is imported); checks/conftest.py; checks/test_replay.py; .gitignore.
+**Decision:** pytest.ini sets a project-local temporary folder. The thread-limit environment variables are set before numpy is imported.
 
-**Executed verification/outcome:** The review found that the 17 submitted checks only passed with a project-local `--basetemp`, so the README's plain test command failed with a PermissionError in the system temp folder. Running the fix in the original virtual environment, which sits under a Hebrew folder path, exposed a second failure that the ASCII-path review environment had hidden: `threadpoolctl` could not apply the BLAS thread limit and training and five tests crashed. The first fix (skip the limit with a printed note) then made one Poisson fit very slow, because threads were unlimited; setting the thread environment variables before numpy is imported restored an 18-second run with Poisson predictions bit-identical to the saved ones.
+**Code/change reference:** pytest.ini; train_evaluate.py (`single_thread`); checks/conftest.py.
 
-## 8. Checking/debugging — new checks contradict a documented preprocessing rule
+**Verification/outcome:** Training ran in about 18 seconds with Poisson predictions bit-identical to the saved ones. The plain `python -m pytest checks -q` passed in the Hebrew-path environment and in a fresh environment installed from requirements.txt.
 
-**Task:** Add checks for behaviour the documentation promises but no test exercised, without changing any saved result.
+## 6. Checking/debugging — a new check contradicts a documented preprocessing rule
 
-**Actual prompt:**
+**Task:** Add checks for documented behaviour that no test covered, without changing any saved result.
+
+**Prompt:**
 
 > fix those
 
-(pasted together with the AI's own earlier audit summary, which listed the items.)
+(This was sent together with the assistant's earlier audit list.)
 
 **Response excerpt:**
 
 > I fixed the items that don't alter the frozen results. The test suite now has 24 checks (up from 17) and all pass with the plain `python -m pytest checks -q` command.
 
-**Rejected/corrected proposal:** The documentation said a column that is constant in Training gets scale 1. The new preprocessing check showed this was not true in floating point: such a column had a standard deviation of about 1e-16, not 0, so the rule never applied and the column would have been divided by a tiny number. The earlier claim was rejected, not the numbers.
+**Rejected/corrected proposal:** The documentation said a column that is constant in Training gets scale 1. The new preprocessing check showed this was false in floating point: such a column had a standard deviation of about 1e-16, not 0, so the rule never applied and the column would have been divided by a tiny number.
 
-**Decision and code/change references:** features.py now treats a standard deviation below 1e-12 as zero. No real Training column is affected (smallest real scale 0.1254), so the saved preprocessing values are unchanged. New checks are in checks/test_diagnostics.py and checks/test_app.py: grouped coverage, hourly residuals, largest-error tie order, preprocessing edge rules, app-path forecasts equal to saved predictions on missing-input hours, labels for unavailable intervals, the Seasonal Baseline lookup display and the Bayesian noise rule with the new result files.
+**Decision:** features.py treats a standard deviation below 1e-12 as zero. No real Training column is affected (the smallest real scale is 0.1254), so the saved preprocessing is unchanged.
 
-**Executed verification/outcome:** The final suite passed 25 tests in 51.9 seconds in the original Hebrew-path environment and 25 tests in 62.4 seconds in a fresh ASCII-path environment installed from requirements.txt. Regenerated result files matched the committed ones.
+**Code/change reference:** features.py; checks/test_diagnostics.py; checks/test_app.py.
 
-## 9. Design/planning — Bayesian noise rule, grid edge and the Poisson fit
+**Verification/outcome:** The suite passed 25 checks in 51.9 seconds in our environment and 25 in a fresh environment. Regenerated result files matched the committed ones.
 
-**Task:** Close the remaining "justified choices" gaps without selecting anything on Test data.
+## 7. Checking/debugging — the hour picker keeps the old hour after a date change
 
-**Actual prompt:**
+**Task:** Check the new date and hour picker from record 3 before accepting it.
 
-> I want a 100
-
-**Response excerpt:**
-
-> One last quantification so my Bayesian recommendation rests on evidence. I'll compute Validation-only coverage for different noise levels (not Test, to avoid snooping).
-
-**Rejected/corrected proposal:** The submitted design chose the Bayesian noise level by Validation MAE, which picked the smallest multiplier (×0.5) and produced Test coverage of 61.62% for the nominal 80% interval and 74.67% for nominal 95%. The Validation-only noise table showed that MAE barely depends on the noise level (50.233 to 50.303 across ×0.25 to ×4) while Validation 80% coverage ranges from 48% to 90%. Selecting noise by MAE therefore rewards overconfident intervals, so that rule was replaced.
-
-**Decision:** Fix the noise variance at the Training OLS estimate (multiplier 1) and select only the prior precision by Validation MAE. Keep the submitted penalty grids: every curve is monotone towards zero penalty, so widening the grid under the strict lowest-Validation-MAE rule only moves the edge. Instead, save Validation-only evidence of the plateau (grid_sensitivity.csv) and a per-method Training/Validation/Test comparison (generalization_gap.csv) to document that Poisson fits Training well (MAE 37.5) but generalises poorly (Validation 84.0, Test 86.7, largest Test forecast 2,533 against a largest actual count of 977).
-
-**Code/change references:** train_evaluate.py (noise rule, `sensitivity` probe, `generalization_gap.csv`); config.json; README.md; CHECK_RESULTS.md; report_source.html and report.pdf (pages 6–9 rewritten with the regenerated numbers).
-
-**Executed verification/outcome:** New Bayesian Test MAE 48.9703 with Test coverage 72.41% (80%) and 83.67% (95%); Baseline, Ridge, Lasso and Poisson predictions and the other result files are bit-identical to the submitted ones. The new Bayesian rule, the labels and both new CSVs are asserted by a check. The report was rebuilt with the same 15-page layout. The coverage remains below nominal, and the report says so.
-
-## 10. Checking/debugging — second external review and a corrected hour picker
-
-**Task:** Check which points of a second, earlier-dated external review still applied after records 7–9, then fix those that did.
-
-**Actual prompt:**
-
-> this what the other reviewer said
-> it was a bit before our changes so maybe not all of the creticue apply
-> so check and update what you can do
-> and what we can do
+**Prompt:** The same request as record 3.
 
 **Response excerpt:**
 
-> Most points still apply.
+> The hour picker kept its old value for one run after the date changed. I'll give it a per-date key and add the date to the reset key.
 
-**Rejected/corrected proposals:** Two earlier plans were replaced. First, the previous session had planned to force-move the published `v1.0-submission` tag. Instead, a new `v1.1-submission` tag marks the final version, so the published tag is not rewritten and the "v1.0" references in CHECK_RESULTS.md keep their meaning. Second, the AI's first version of the new date-and-hour picker failed the check written for it. After the date changed, the hour widget kept the previous date's hour for one rerun, so a forecast for the old hour stayed on screen. The hour widget is now keyed by date, and the date is part of the selection that clears results.
+**Rejected/corrected proposal:** The AI's first picker implementation failed the check written for it. After the date changed, the hour widget kept the previous date's hour for one rerun, so a forecast for the old hour stayed on screen. That broke the rule that changing the selection clears the previous result.
 
-**Decision and code/change references:**
-- screens/forecast.py: a Test date picker plus an hour list for that date; only observed hours are listed.
-- screens/presentation.py: model settings are shown next to the forecast instead of in a closed expander.
-- screens/common.py: the inputs table shows whole numbers without decimals and "Not needed" for a replacement that was not used, and its caption uses the displayed column name.
-- checks/test_app.py: a date change clears the result, and the worked-hour table values are checked.
-- report_source.html: failure case 1 is linked to the hourly residual pattern.
-- report_source.html, failure cases 1 and 3: the earlier text said the data did not identify a cause. The AI checked the source rows when the student asked what happened on 2012-10-02 and found `weathersit` 3 (light rain) in the preceding and target hours. It then measured a Test-wide mean signed residual of −43.37 after weathersit-3 hours (n=242), against +8.20 and +2.05 after categories 1 and 2. The claim was corrected to an association, not a proven cause, and previous-hour weathersit was added as a proposed extension outside the required predictors.
-- README.md, CHECK_RESULTS.md and ai_log.md: corrected counts, timings, the tag and English translations.
-- Demo recording: the AI wrote a narration script, and recorded captioned draft videos with Playwright automation to check the route. A first draft was rejected after frame checks: a Streamlit pop-up covered the model selector and captions hid table rows. The submitted artifacts/demo.mp4 is the student's own narrated recording; the AI checked its length and still frames against the five required items.
+**Decision:** The hour widget is keyed by date (`key=f'hour_{day}'`), and the date is part of the selection that clears results.
 
-**Executed verification/outcome:** The new app check failed against the first picker and passed after the fix. For the full-suite result, see CHECK_RESULTS.md. The report was rebuilt at 15 pages and its new sentences were found in the PDF text.
+**Code/change reference:** screens/forecast.py; checks/test_app.py (`test_screens_and_forecast_reveal_reset`).
+
+**Verification/outcome:** The check failed against the first version (a metric was still shown after the date change). After the fix it passed, and so did the full suite (26 checks). We also confirmed that no Test date is completely empty; 2012-10-29 has only 00:00, and the picker lists just that hour.
