@@ -53,7 +53,7 @@ The UCI download helper was also executed into a separate workspace directory. I
 - Training/Validation binned total variation is **0.259588**, using fixed Training-derived boundaries saved in configuration.
 - Bayesian noise variance is fixed at the Training OLS estimate (**2,359.96**, multiplier 1); only the prior precision (.001) is chosen by Validation MAE (**50.2472**). Its Test MAE is **48.9703**, and its Test coverage is **72.41%** for the nominal 80% interval and **83.67%** for nominal 95% (mean widths 124.86 / 190.96). Poisson coverage is **23.43% / 34.77%**. These remain undercoverage; the app reports them rather than claiming calibration or retuning on Test. (The v1.0 submission chose the noise multiplier by Validation MAE, which picked ×0.5 and gave 61.62% / 74.67%.)
 - The source data are historical system-wide counts. This app does not claim live forecasts or station-level allocation. Gaussian negative endpoints are retained and labelled as an approximation.
-- The seven AI development records (two design, two implementation, three checking/debugging) quote actual prompts and replies and identify their changes and observed verification outcomes.
+- The ten AI development records (three design, two implementation, five checking/debugging) quote actual prompts and replies and identify their changes and observed verification outcomes.
 
 ## Sensitivity check
 
@@ -111,7 +111,7 @@ A second external review, made before the changes above, was checked point by po
   - The Bayesian noise-rule change is now disclosed as made after the earlier Test coverage was seen, so Bayesian Test coverage is not a fully untouched holdout.
   - Failure case 1 is linked to the hourly residual pattern.
   - The report was rebuilt with the same 15-page layout.
-- **Documentation:** the AI log was rewritten as seven records drawn from the review sessions, each quoting the actual prompt (Hebrew prompts with an English translation). The README gives a wider regeneration-time range.
+- **Documentation:** the AI log was rewritten as ten records covering the original development and both review sessions, each quoting the actual prompt (Hebrew prompts with an English translation) and naming the commit and check involved. The README gives a wider regeneration-time range.
 - **New check:** in `checks/test_app.py`, changing the date clears the result, and the worked hour 2012-08-01 08:00 shows the counts 487/760/788, the mean 300.4167, whole-number calendar values and the model settings. Its first run failed: the hour widget kept the previous date's hour for one rerun. After that fix, it passed.
 
 **Fresh clone:** the committed repository was cloned into an empty folder and installed into a new virtual environment from `requirements.txt`. `train_evaluate.py` then finished in 29.6 seconds and reproduced `predictions.csv` exactly. Apart from timing columns, `metrics.csv` and `validation_results.csv` were identical. That run passed 25 checks; the 26th was added afterwards.
