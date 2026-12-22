@@ -220,6 +220,7 @@ These records quote actual messages from the project conversations. Prompts mark
 - screens/common.py: the inputs table shows whole numbers without decimals and "Not needed" for a replacement that was not used, and its caption uses the displayed column name.
 - checks/test_app.py: a date change clears the result, and the worked-hour table values are checked.
 - report_source.html: failure case 1 is linked to the hourly residual pattern.
+- report_source.html, failure cases 1 and 3: the earlier text said the data did not identify a cause. The AI checked the source rows when the student asked what happened on 2012-10-02 and found `weathersit` 3 (light rain) in the preceding and target hours. It then measured a Test-wide mean signed residual of −43.37 after weathersit-3 hours (n=242), against +8.20 and +2.05 after categories 1 and 2. The claim was corrected to an association, not a proven cause, and previous-hour weathersit was added as a proposed extension outside the required predictors.
 - README.md, CHECK_RESULTS.md and ai_log.md: corrected counts, timings, the tag and English translations.
 - Demo recording: the AI wrote a narration script, and recorded captioned draft videos with Playwright automation to check the route. A first draft was rejected after frame checks: a Streamlit pop-up covered the model selector and captions hid table rows. The submitted artifacts/demo.mp4 is the student's own narrated recording; the AI checked its length and still frames against the five required items.
 
