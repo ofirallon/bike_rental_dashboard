@@ -1,5 +1,9 @@
 # Bike-Rental Forecast Dashboard
 
+**Submitted by:** Itamar Cohen Aharoni (ID 329124556) · Ofir Alon (ID 214893604)
+
+Foundations of Data Science · Final project · Option B
+
 A historical hourly replay for the UCI Bike Sharing dataset. Models learn on 1 January 2011–30 April 2012; settings and the default are selected on 1 May–31 July 2012; frozen models are evaluated on 1 August–31 December 2012. Earlier completed test observations become valid history without retraining.
 
 ## Installation and run
