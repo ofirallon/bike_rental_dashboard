@@ -9,6 +9,14 @@ def download(frame, label, filename):
     st.download_button(label, frame.to_csv(index=False).encode('utf-8'), filename, 'text/csv', key=filename)
 
 
+def input_value(v):
+    """Whole numbers (calendar values, counts) without decimals; other values keep 4 places."""
+    if isinstance(v,str):
+        return v
+    v=float(v)
+    return number(v,0 if v.is_integer() else 4)
+
+
 def interval_chart(result, actual=None):
     intervals = pd.DataFrame([
         {'level':f'{level}% interval','lower':result[f'lower_{level}'],'upper':result[f'upper_{level}']}
@@ -77,10 +85,11 @@ def show_forecast(result, observations, reveal=False, interval_metrics=None):
            'prev_hour_hum':'Previous-hour humidity','prev_hour_wind':'Previous-hour wind speed'}
     inputs['input']=inputs.input.map(lambda v:names.get(v,v))
     inputs['source']=inputs.source.str.replace(' to ','\nto\n',regex=False).str.replace(' (24 complete hours)','\n24 complete hours',regex=False)
+    inputs['replacement']=inputs.replacement.astype(object).where(inputs.missing,'Not needed')
     table(inputs,labels={'input':'Input','raw_value':'Observed value','source':'Source hour / range','missing':'Missing?',
                         'replacement':'Training replacement','model_value':'Value after imputation','used':'Used?'},
-          formats={c:lambda v:number(v,4 if 0<abs(v)<1 else 2) for c in ['raw_value','replacement','model_value']})
-    st.caption('Weather remains in the supplied normalized units. Missing flags refer to raw availability. model_value is the value after imputation and before scaling. The baseline uses only hour and workingday; other context is marked unused.')
+          formats={c:input_value for c in ['raw_value','replacement','model_value']})
+    st.caption('Weather remains in the supplied normalized units. Missing flags refer to raw availability. "Value after imputation" is the value passed on before scaling; a Training replacement is used only when the observed value is missing. The baseline uses only hour and workingday; other context is marked unused.')
     if result['model'] != 'Seasonal Baseline':
         with st.expander('Encoded and scaled model inputs (including missing flags)'):
             table(result['transformed_inputs'],labels={'value':'Scaled value'},formats={'value':4})

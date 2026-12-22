@@ -30,8 +30,28 @@ def test_screens_and_forecast_reveal_reset():
     assert not actual_metrics(app) and not app.metric
     next(b for b in app.button if b.label=='Forecast').click().run()
     assert not app.exception
-    app.selectbox[0].set_value(pd.Timestamp(app.selectbox[0].options[1])).run()
+    app.selectbox[0].set_value(app.selectbox[0].value+pd.Timedelta(hours=1)).run()
     assert not actual_metrics(app) and not app.metric
+    next(b for b in app.button if b.label=='Forecast').click().run()
+    assert app.metric
+    app.date_input[0].set_value(app.date_input[0].value+pd.Timedelta(days=1)).run()
+    assert not app.exception and not app.metric
+
+
+def test_worked_hour_inputs_table():
+    app=AppTest.from_file(str(APP),default_timeout=60).run()
+    app.sidebar.radio[0].set_value('Forecast one hour').run()
+    app.date_input[0].set_value(pd.Timestamp('2012-08-01').date()).run()
+    app.selectbox[0].set_value(pd.Timestamp('2012-08-01 08:00')).run()
+    app.selectbox[1].set_value('Ridge').run()
+    next(b for b in app.button if b.label=='Forecast').click().run()
+    assert not app.exception and app.metric[0].value=='664.37'
+    tables=[h.proto.body for h in app.get('html')]
+    assert any('Penalty (alpha)' in t for t in tables)
+    inputs=next(t for t in tables if 'Source hour / range' in t)
+    for shown in ['>8<','>487<','>760<','>788<','>300.4167<','>Not needed<']:
+        assert shown in inputs,shown
+    assert '>8.00<' not in inputs and '>3.00<' not in inputs
 
 
 def test_ui_labels_unavailable_intervals_and_shows_baseline_lookup():

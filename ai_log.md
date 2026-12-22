@@ -1,6 +1,6 @@
 # AI-assisted development log
 
-These records quote actual messages from the project conversations. Prompts marked as excerpts reproduce only the relevant part. Records 1–6 come from the original development; records 7–9 come from a later review-and-hardening session on 19 December 2026 and quote that session's actual prompts and responses. Two early records follow the same visual-change request through implementation and checking; they are not presented as invented separate chats. There are three design/planning, two implementation and four checking/debugging records. Records 5, 6 and 8 describe corrections to earlier AI proposals or claims.
+These records quote actual messages from the project conversations. Prompts marked as excerpts reproduce only the relevant part. Records 1–6 come from the original development; records 7–9 come from a later review-and-hardening session on 19 December 2026, and record 10 from a second review round on 22 December 2026; they quote those sessions' actual prompts and responses. Hebrew prompts and responses are quoted as written and followed by an English translation. Two early records follow the same visual-change request through implementation and checking; they are not presented as invented separate chats. There are three design/planning, two implementation and five checking/debugging records. Records 5, 6, 8 and 10 describe corrections to earlier AI proposals or claims.
 
 ## 1. Design/planning — requirements and prediction architecture
 
@@ -13,9 +13,13 @@ These records quote actual messages from the project conversations. Prompts mark
 > מה לשפר ומה לא
 > תעשה רשימה
 
+*English translation:* "You are a strict grader of the assignment. Look at the criteria (no document for now) and say what is missing and what is not, what to improve and what not. Make a list."
+
 **Response excerpt:**
 
 > מצאתי בתיקייה גם את מסמך המטלה, כך שאפשר לבדוק מול הדרישות עצמן.
+
+*English translation:* "I also found the assignment document in the folder, so the check can be made against the requirements themselves."
 
 **Decision:** Ground the design in the assignment. Separate saved-model prediction from outcome reveal, chronological model selection from Test assessment, and software evidence from the written report.
 
@@ -33,9 +37,13 @@ These records quote actual messages from the project conversations. Prompts mark
 > אני רוצה שתעשה לוג של כל הדברים בUX UI שלא טובים
 > אני רוצה רשימה שאשלח למתכנת שלי
 
+*English translation:* "As a UX/UI worker: I want you to make a log of everything in the UX/UI that is not good. I want a list that I will send to my programmer."
+
 **Response excerpt:**
 
 > אעבור על המסכים והפקדים ואכין רשימת תיקוני UX/UI שאפשר להעביר למתכנת, עם הבעיה, התיקון המוצע ורמת העדיפות.
+
+*English translation:* "I will go through the screens and controls and prepare a list of UX/UI fixes that can be passed to the programmer, with the problem, the proposed fix and the priority."
 
 **Decision:** Separate visual corrections from prediction behaviour. Prioritize neutral outcomes, readable input sources, explicit period scopes, measured coverage and mobile layouts. Keep Forecast-before-Reveal and the Validation-selected default.
 
@@ -53,9 +61,13 @@ These records quote actual messages from the project conversations. Prompts mark
 >
 > תתקן את הדברים הוויזואלים האלה
 
+*English translation:* "You are a UX/UI expert. Fix these visual things."
+
 **Response excerpt:**
 
 > הוספתי שפה חזותית משותפת: צבעים רגועים, כותרות קומפקטיות, כרטיסי מדדים ניטרליים וטבלאות עם פירוט קריא במובייל.
+
+*English translation:* "I added a shared visual language: calm colours, compact headings, neutral metric cards and tables that stay readable on mobile."
 
 **Decision:** Share presentation helpers instead of duplicating styles. Use neutral metric cards, semantic input tables and interval/model-comparison/coverage charts. Format display numbers while retaining full saved precision and unavailable interval fields.
 
@@ -84,6 +96,8 @@ These records quote actual messages from the project conversations. Prompts mark
 
 **Executed verification/outcome:** At 2012-08-01 08:00, Ridge predicts 664.374197 against actual 681. Bayesian mean is 664.319021 and total predictive variance is 1,187.950644. Report values were checked against saved outputs; PDF checks covered page placement, text extraction and numerical values.
 
+*Note added 22 December 2026:* the two Bayesian values above come from the original noise rule. Record 9 replaced that rule, so the current saved predictions and report give a Bayesian mean of 664.260819 and a total predictive variance of 2,375.871685 for the same hour. The Ridge value is unchanged.
+
 ## 5. Checking/debugging — reject the first chart/header layout
 
 **Task:** Check the visual implementation from record 3 in a real browser.
@@ -92,9 +106,13 @@ These records quote actual messages from the project conversations. Prompts mark
 
 > תתקן את הדברים הוויזואלים האלה
 
+*English translation:* "Fix these visual things."
+
 **Response excerpt identifying the correction:**
 
 > בצילומים זיהיתי שני פרטים שדורשים תיקון נוסף: גרף רווחי החיזוי דחוס מדי, והכותרת העליונה נחתכת מעט.
+
+*English translation:* "In the screenshots I found two details that need a further fix: the prediction-interval chart is too compressed, and the top header is slightly clipped."
 
 **Rejected/corrected proposal:** The first AI implementation used a 130px interval plot and insufficient top padding. Screenshots showed overlapping interval rows and a clipped header. That proposal was rejected even though numerical/UI checks passed.
 
@@ -178,3 +196,30 @@ These records quote actual messages from the project conversations. Prompts mark
 **Code/change references:** train_evaluate.py (noise rule, `sensitivity` probe, `generalization_gap.csv`); config.json; README.md; CHECK_RESULTS.md; report_source.html and report.pdf (pages 6–9 rewritten with the regenerated numbers).
 
 **Executed verification/outcome:** New Bayesian Test MAE 48.9703 with Test coverage 72.41% (80%) and 83.67% (95%); Baseline, Ridge, Lasso and Poisson predictions and the other result files are bit-identical to the submitted ones. The new Bayesian rule, the labels and both new CSVs are asserted by a check. The report was rebuilt with the same 15-page layout. The coverage remains below nominal, and the report says so.
+
+## 10. Checking/debugging — second external review and a corrected hour picker
+
+**Task:** Check which points of a second, earlier-dated external review still applied after records 7–9, then fix those that did.
+
+**Actual prompt:**
+
+> this what the other reviewer said
+> it was a bit before our changes so maybe not all of the creticue apply
+> so check and update what you can do
+> and what we can do
+
+**Response excerpt:**
+
+> Most points still apply.
+
+**Rejected/corrected proposals:** Two earlier plans were replaced. First, the previous session had planned to force-move the published `v1.0-submission` tag. Instead, a new `v1.1-submission` tag marks the final version, so the published tag is not rewritten and the "v1.0" references in CHECK_RESULTS.md keep their meaning. Second, the AI's first version of the new date-and-hour picker failed the check written for it. After the date changed, the hour widget kept the previous date's hour for one rerun, so a forecast for the old hour stayed on screen. The hour widget is now keyed by date, and the date is part of the selection that clears results.
+
+**Decision and code/change references:**
+- screens/forecast.py: a Test date picker plus an hour list for that date; only observed hours are listed.
+- screens/presentation.py: model settings are shown next to the forecast instead of in a closed expander.
+- screens/common.py: the inputs table shows whole numbers without decimals and "Not needed" for a replacement that was not used, and its caption uses the displayed column name.
+- checks/test_app.py: a date change clears the result, and the worked-hour table values are checked.
+- report_source.html: failure case 1 is linked to the hourly residual pattern.
+- README.md, CHECK_RESULTS.md and ai_log.md: corrected counts, timings, the tag and English translations.
+
+**Executed verification/outcome:** The new app check failed against the first picker and passed after the fix. For the full-suite result, see CHECK_RESULTS.md. The report was rebuilt at 15 pages and its new sentences were found in the PDF text.

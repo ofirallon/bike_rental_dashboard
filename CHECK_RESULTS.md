@@ -4,7 +4,9 @@ The application was checked with Python 3.12.10 on Windows. These are executed c
 
 ## Automated checks
 
-A clean virtual environment was installed using the submitted `requirements.txt`; `python -m pip check` reported **No broken requirements found**. The full suite after the visual update completed with **17 passed, zero failures/errors/skips** in **33.72 seconds**. The submission rerun also passed **17/17** in **8.45 seconds**. Its first attempt had fixture setup errors because the temporary parent directory had not been created; creating that directory resolved the environment issue without changing or skipping tests. UI checks verify neutral actual-count cards against saved outcomes, outcome hiding before Reveal and resetting on model/hour changes. Temporary verification outputs were removed after checks.
+**Current result (`v1.1-submission`): 26 passed, zero failures/errors/skips, in 35.9 seconds**, using the plain command `python -m pytest checks -q` (see "Second review" at the end). The paragraph below records the original `v1.0-submission` run with its 17 checks.
+
+For v1.0, a clean virtual environment was installed using the submitted `requirements.txt`; `python -m pip check` reported **No broken requirements found**. The full suite after the visual update completed with **17 passed, zero failures/errors/skips** in **33.72 seconds**. The submission rerun also passed **17/17** in **8.45 seconds**. Its first attempt had fixture setup errors because the temporary parent directory had not been created; creating that directory resolved the environment issue without changing or skipping tests. UI checks verify neutral actual-count cards against saved outcomes, outcome hiding before Reveal and resetting on model/hour changes. Temporary verification outputs were removed after checks.
 
 The table below records the checks and observed outcomes. Dependencies are pinned in [requirements.txt](requirements.txt).
 
@@ -29,7 +31,7 @@ The table below records the checks and observed outcomes. Dependencies are pinne
 | Invalid selections | Out-of-period/unavailable targets, unknown models and mismatching saved references raise clear errors |
 | Streamlit workflow | All screens load; Forecast precedes Reveal; model/hour changes clear previous results; interval controls and error inspection work |
 
-The initial pytest attempt encountered an inaccessible system temporary directory. This was resolved by using a new project-local `--basetemp`; the workaround and copyable command are in the README. No test was skipped to obtain a passing result.
+The initial v1.0 pytest attempt encountered an inaccessible system temporary directory and was run with a project-local `--basetemp`. Since then `pytest.ini` sets a project-local temporary directory, so the plain command needs no workaround. No test was skipped to obtain a passing result.
 
 ## Actual browser and exports
 
@@ -51,7 +53,7 @@ The UCI download helper was also executed into a separate workspace directory. I
 - Training/Validation binned total variation is **0.259588**, using fixed Training-derived boundaries saved in configuration.
 - Bayesian noise variance is fixed at the Training OLS estimate (**2,359.96**, multiplier 1); only the prior precision (.001) is chosen by Validation MAE (**50.2472**). Its Test MAE is **48.9703**, and its Test coverage is **72.41%** for the nominal 80% interval and **83.67%** for nominal 95% (mean widths 124.86 / 190.96). Poisson coverage is **23.43% / 34.77%**. These remain undercoverage; the app reports them rather than claiming calibration or retuning on Test. (The v1.0 submission chose the noise multiplier by Validation MAE, which picked ×0.5 and gave 61.62% / 74.67%.)
 - The source data are historical system-wide counts. This app does not claim live forecasts or station-level allocation. Gaussian negative endpoints are retained and labelled as an approximation.
-- The six AI development records quote actual conversation excerpts and identify their changes and observed verification outcomes.
+- The ten AI development records quote actual conversation excerpts and identify their changes and observed verification outcomes.
 
 ## Sensitivity check
 
@@ -93,3 +95,25 @@ After an external review of the submission, the following changes were made.
 - **One defect found by the new checks and fixed:** a column that is constant in floating point had a standard deviation of about 1e-16 instead of 0, so the documented "constant column → scale 1" rule did not apply. A 1e-12 tolerance now applies it. No real Training column is affected (smallest real scale 0.1254).
 
 Result: **25 passed, zero failures/errors/skips in 51.9 seconds** using the plain command `python -m pytest checks -q` in the original virtual environment, which sits under a non-ASCII folder path. A fresh environment installed from `requirements.txt` at an ASCII path also passed. Regeneration reproduced the committed result files; the run identifier and timing columns differ by design. The earlier 17-check record above describes v1.0.
+
+## Second review (v1.1-submission)
+
+A second external review, made before the changes above, was checked point by point against the current repository. These changes followed:
+
+- **Submission tag:** `v1.0-submission` still pointed to the earlier version. A new tag `v1.1-submission` marks the final version; the README and report name it, and the old tag is left unchanged.
+- **Source data:** the original `hour.csv` (UCI, CC BY 4.0) is now committed. The app checks its SHA-256 against `config.json`.
+- **Forecast screen:**
+  - The Test hour is chosen with a date picker plus an hour list for that date. Only observed hours are listed.
+  - Model settings are shown next to the forecast instead of in a closed expander.
+  - The inputs table shows calendar values and counts as whole numbers and "Not needed" when no Training replacement was used. Its caption uses the column names shown on screen.
+- **Error inspection:** if a largest-error case cannot be replayed, the screen shows the error message instead of stopping.
+- **Report:**
+  - The Bayesian noise-rule change is now disclosed as made after the earlier Test coverage was seen, so Bayesian Test coverage is not a fully untouched holdout.
+  - Failure case 1 is linked to the hourly residual pattern.
+  - The report was rebuilt with the same 15-page layout.
+- **Documentation:** the AI log has English translations of the Hebrew prompts, a note that record 9 superseded the Bayesian numbers in record 4, and a tenth record for this round. The README gives a wider regeneration-time range.
+- **New check:** in `checks/test_app.py`, changing the date clears the result, and the worked hour 2012-08-01 08:00 shows the counts 487/760/788, the mean 300.4167, whole-number calendar values and the model settings. Its first run failed: the hour widget kept the previous date's hour for one rerun. After that fix, it passed.
+
+**Fresh clone:** the committed repository was cloned into an empty folder and installed into a new virtual environment from `requirements.txt`. `train_evaluate.py` then finished in 29.6 seconds and reproduced `predictions.csv` exactly. Apart from timing columns, `metrics.csv` and `validation_results.csv` were identical. That run passed 25 checks; the 26th was added afterwards.
+
+**Result:** 26 passed, zero failures/errors/skips, in 35.9 seconds in the original environment.

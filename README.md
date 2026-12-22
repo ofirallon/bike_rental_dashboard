@@ -4,7 +4,7 @@ A historical hourly replay for the UCI Bike Sharing dataset. Models learn on 1 J
 
 ## Installation and run
 
-Repository: [github.com/ofirallon/bike_rental_dashboard](https://github.com/ofirallon/bike_rental_dashboard) · submission tag: `v1.0-submission`.
+Repository: [github.com/ofirallon/bike_rental_dashboard](https://github.com/ofirallon/bike_rental_dashboard) · submission tag: `v1.1-submission`.
 
 Tested with **Python 3.12.10 on Windows**. Use Python 3.12 and run commands from this repository directory. The app resolves its data paths against the source directory, rather than the shell's current directory. Dependencies are pinned in [requirements.txt](requirements.txt).
 
@@ -34,7 +34,7 @@ python3.12 -m venv .venv
 
 [pytest.ini](pytest.ini) makes the checks write to a project-local, git-ignored `.pytest_tmp/` folder, so they do not need a writable system temp directory. Training and the checks also work when the project path contains non-ASCII characters: the BLAS thread limit used for run-to-run determinism is skipped with a printed note if the platform cannot apply it.
 
-Regeneration takes approximately **15–20 seconds** on the development machine (including the Validation-only sensitivity probes), excluding dependency installation. The full check suite takes about a minute because it regenerates models twice into isolated temporary directories. Times vary by hardware. The training command creates `artifacts/`, all result CSVs and `config.json`; it needs no preexisting generated configuration. It fits preprocessing and candidate models on Training only, chooses settings/default on Validation, saves the frozen objects, verifies reload agreement, and only then scores Test. It never refits on Training+Validation.
+Regeneration takes approximately **15–40 seconds**, including the Validation-only sensitivity probes and excluding dependency installation (measured between 15 and 34 seconds on different machines). The full check suite takes about one to three minutes because it regenerates models twice into isolated temporary directories. Times vary by hardware. The training command creates `artifacts/`, all result CSVs and `config.json`; it needs no preexisting generated configuration. It fits preprocessing and candidate models on Training only, chooses settings/default on Validation, saves the frozen objects, verifies reload agreement, and only then scores Test. It never refits on Training+Validation.
 
 To start with the supplied saved outputs, install dependencies, obtain the original `hour.csv`, and run only the final Streamlit command. Source SHA-256 and model-run references are checked to prevent silently mixing results with changed source data. Regenerate if the source file differs. Fitted objects are in [artifacts/models.joblib](artifacts/models.joblib); only load the project's own model artifact.
 
@@ -50,7 +50,7 @@ To start with the supplied saved outputs, install dependencies, obtain the origi
 - [train_evaluate.py](train_evaluate.py): candidate fitting, frozen selection, saved artifacts and experiments.
 - [checks/](checks/): executable numerical, time-boundary, reproducibility and Streamlit checks.
 
-In **Forecast one hour**, choose an observed Test hour and model, press **Forecast**, inspect inputs and source times, then press **Reveal actual count**. Changing either selection clears the forecast and revealed outcome. The predictor reads target calendar fields and strictly earlier count/weather rows; it does not read the target outcome. For identical model/hour inputs, every numeric output must match the saved forecast with absolute tolerance `1e-6` and relative tolerance `0`.
+In **Forecast one hour**, choose a Test date, one of its observed hours and a model, press **Forecast**, inspect inputs and source times, then press **Reveal actual count**. Changing either selection clears the forecast and revealed outcome. The predictor reads target calendar fields and strictly earlier count/weather rows; it does not read the target outcome. For identical model/hour inputs, every numeric output must match the saved forecast with absolute tolerance `1e-6` and relative tolerance `0`.
 
 **Data overview** provides source rows, missing timestamps, gap-preserving time series, hourly/workingday group sizes and a fixed Training/Validation count-distribution panel. **Compare models** separates Validation selection from full-Test scoring. **Inspect model behaviour** includes saved Lasso paths, the independently tuned Ridge input-set experiment, grouped interval diagnostics, and largest-error drilldown.
 
@@ -107,6 +107,6 @@ The recording predates the latest visual styling but demonstrates the required f
 | Fitted models and preprocessing | [artifacts/models.joblib](artifacts/models.joblib) |
 | Saved settings and results | [config.json](config.json) and the CSV files documented above |
 | Demonstration recording | [artifacts/demo.webm](artifacts/demo.webm) |
-| Submission version | `v1.0-submission` |
+| Submission version | `v1.1-submission` (`v1.0-submission` marks the earlier version described in CHECK_RESULTS.md) |
 
 The report source is a self-contained HTML file with embedded vector figures. To edit/export it, open `report_source.html` in Chrome, use Print → Save as PDF with A4 paper and background graphics, and disable the browser's default headers/footers.

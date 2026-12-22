@@ -162,8 +162,8 @@ def coverage_summary(overall, level):
 
 
 def model_details(result):
-    with st.expander('Model details and saved settings'):
-        settings = {'Model':result['model'],'Model run':result['model_reference']}
-        names = {'alpha':'Penalty (alpha)','alpha_prior':'Prior precision','sigma2_noise':'Observation noise variance','noise_multiplier':'Noise multiplier'}
-        settings.update({names.get(k,k): number(v, 4 if k in ['alpha','alpha_prior'] else 2) if isinstance(v,numbers.Real) else str(v) for k,v in result['settings'].items()})
-        table(pd.DataFrame(settings.items(),columns=['Parameter','Value']))
+    st.write('Model details and saved settings')
+    settings = {'Model':result['model'],'Model run':result['model_reference']}
+    names = {'alpha':'Penalty (alpha)','alpha_prior':'Prior precision','sigma2_noise':'Observation noise variance','noise_multiplier':'Noise multiplier'}
+    settings.update({names.get(k,k): number(v, 4 if k in ['alpha','alpha_prior'] else 2) if isinstance(v,numbers.Real) else str(v) for k,v in result['settings'].items()})
+    table(pd.DataFrame(settings.items(),columns=['Parameter','Value']))
