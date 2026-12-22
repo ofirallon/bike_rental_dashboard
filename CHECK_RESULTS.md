@@ -41,7 +41,7 @@ The submission browser check also verified the filename `ridge_forecasts_2012-08
 
 The visual update was also exercised at 1440 × 1000 and 390 × 844: all four screens loaded, mobile navigation and stacked input tables worked, and no page-level horizontal overflow or JavaScript page errors were recorded. Checks covered interval plots, model-comparison bars, default badges and the nominal/observed/gap coverage panel.
 
-The [screen recording](artifacts/demo.webm) was re-recorded on 22 December 2026 against the v1.1 app and its saved models, by Playwright driving Chrome against the running server. It lasts 2 min 59 s and has on-screen captions. During the recording the downloaded `ridge_forecasts_2012-08-01_2012-08-10.csv` was read back and had 240 rows. Optional machine-readable test outputs, browser automation tools, intermediate screenshots and downloaded CSV copies were removed during project cleanup; their executed outcomes are recorded above.
+The [screen recording](artifacts/demo.mp4) is a narrated recording of the v1.1 app and its saved models, made on 22 December 2026. It lasts 3 min 0 s at 1920 × 1080. Still frames were checked for the forecast and Reveal (664.37, then 681), the inputs table with source times, model comparison, the `ridge_forecasts_2012-08-01_2012-08-10.csv` download and the 2012-10-02 08:00 error case. Optional machine-readable test outputs, browser automation tools, intermediate screenshots and downloaded CSV copies were removed during project cleanup; their executed outcomes are recorded above.
 
 The UCI download helper was also executed into a separate workspace directory. Its SHA-256 matched the original local `hour.csv`: `e03de4ee4ef4dc376ac6e04bf829673c6269e8eba5c60fa121640fa2f829504f`.
 

@@ -92,9 +92,9 @@ The interface includes neutral outcome cards, consistent number formatting, read
 
 See the executed verification summary in [CHECK_RESULTS.md](CHECK_RESULTS.md) and the [AI development records](ai_log.md).
 
-The actual-browser demo is [artifacts/demo.webm](artifacts/demo.webm) (about three minutes, captioned, no audio). It shows a forecast and revealed count, the input/source-time table, model comparison, one error inspection and a real CSV download. To refresh it, run the app using the installation instructions and capture the same workflow with a screen recorder. Framework reference: [Streamlit documentation](https://docs.streamlit.io/).
+The demo is [artifacts/demo.mp4](artifacts/demo.mp4), a narrated screen recording of about three minutes. It shows a forecast and revealed count, the input/source-time table, model comparison, one error inspection and a real CSV download. To refresh it, run the app using the installation instructions and capture the same workflow with a screen recorder. Framework reference: [Streamlit documentation](https://docs.streamlit.io/).
 
-It was recorded on 22 December 2026 from the submitted `v1.1-submission` app running with its saved models and results, by browser automation (Playwright with Chrome) driving the real interface. The on-screen captions explain each step.
+It was recorded on 22 December 2026 from the submitted `v1.1-submission` app running with its saved models and results.
 
 ## Deliverables
 
@@ -106,7 +106,7 @@ It was recorded on 22 December 2026 from the submitted `v1.1-submission` app run
 | Executed checks | [CHECK_RESULTS.md](CHECK_RESULTS.md), [checks/](checks/) |
 | Fitted models and preprocessing | [artifacts/models.joblib](artifacts/models.joblib) |
 | Saved settings and results | [config.json](config.json) and the CSV files documented above |
-| Demonstration recording | [artifacts/demo.webm](artifacts/demo.webm) |
+| Demonstration recording | [artifacts/demo.mp4](artifacts/demo.mp4) |
 | Submission version | `v1.1-submission` (`v1.0-submission` marks the earlier version described in CHECK_RESULTS.md) |
 
 The report source is a self-contained HTML file with embedded vector figures. To edit/export it, open `report_source.html` in Chrome, use Print → Save as PDF with A4 paper and background graphics, and disable the browser's default headers/footers.

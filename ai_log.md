@@ -221,6 +221,6 @@ These records quote actual messages from the project conversations. Prompts mark
 - checks/test_app.py: a date change clears the result, and the worked-hour table values are checked.
 - report_source.html: failure case 1 is linked to the hourly residual pattern.
 - README.md, CHECK_RESULTS.md and ai_log.md: corrected counts, timings, the tag and English translations.
-- artifacts/demo.webm: re-recorded by AI-written Playwright automation driving the running app in Chrome, with on-screen captions. A first take was rejected after frame checks: a Streamlit pop-up covered the model selector and captions hid table rows. The second take dismisses the pop-up and scrolls each item above the caption.
+- Demo recording: the AI wrote a narration script, and recorded captioned draft videos with Playwright automation to check the route. A first draft was rejected after frame checks: a Streamlit pop-up covered the model selector and captions hid table rows. The submitted artifacts/demo.mp4 is the student's own narrated recording; the AI checked its length and still frames against the five required items.
 
 **Executed verification/outcome:** The new app check failed against the first picker and passed after the fix. For the full-suite result, see CHECK_RESULTS.md. The report was rebuilt at 15 pages and its new sentences were found in the PDF text.
