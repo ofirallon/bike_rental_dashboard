@@ -92,7 +92,7 @@ The interface includes neutral outcome cards, consistent number formatting, read
 
 See the executed verification summary in [CHECK_RESULTS.md](CHECK_RESULTS.md) and the [AI development records](ai_log.md).
 
-The actual-browser demo is [artifacts/demo.webm](artifacts/demo.webm), approximately three minutes, showing forecasting, input provenance, outcome reveal, model comparison, error inspection and real CSV downloads. To refresh it, run the app using the installation instructions and capture the same workflow with a screen recorder. Framework reference: [Streamlit documentation](https://docs.streamlit.io/).
+The actual-browser demo is [artifacts/demo.mp4](artifacts/demo.mp4), approximately three minutes, showing forecasting, input provenance, outcome reveal, model comparison, error inspection and real CSV downloads. To refresh it, run the app using the installation instructions and capture the same workflow with a screen recorder. Framework reference: [Streamlit documentation](https://docs.streamlit.io/).
 
 The recording predates the latest visual styling but demonstrates the required forecast, reveal, provenance, comparison, error inspection and CSV-download workflow.
 
@@ -106,7 +106,7 @@ The recording predates the latest visual styling but demonstrates the required f
 | Executed checks | [CHECK_RESULTS.md](CHECK_RESULTS.md), [checks/](checks/) |
 | Fitted models and preprocessing | [artifacts/models.joblib](artifacts/models.joblib) |
 | Saved settings and results | [config.json](config.json) and the CSV files documented above |
-| Demonstration recording | [artifacts/demo.webm](artifacts/demo.webm) |
+| Demonstration recording | [artifacts/demo.mp4](artifacts/demo.mp4) |
 | Submission version | `v1.1-submission` (`v1.0-submission` marks the earlier version described in CHECK_RESULTS.md) |
 
 The report source is a self-contained HTML file with embedded vector figures. To edit/export it, open `report_source.html` in Chrome, use Print → Save as PDF with A4 paper and background graphics, and disable the browser's default headers/footers.
